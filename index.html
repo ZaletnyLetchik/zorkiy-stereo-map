@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Стереопары «Зоркого»</title>
+<meta name="claude:search" content="Интерактивная карта вариантов стереопар спутников «Зоркий-2М» для построения цифровой модели поверхности. Можно фильтровать пары по классу, углу конвергенции, разнице дат и безоблачной площади, кликнуть зону перекрытия и увидеть карточку пары с параметрами съёмок. Строгая белая вёрстка в швейцарском стиле, карта на весь экран с боковой панелью — схема стереопокрытия, индексная карта снимков.">
+<link rel="stylesheet" href="maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: рабочий инструмент планировщика съёмки, сухой и точный.
+   IDEA: индексная карта стереопокрытия — лист «схема снимков» с табличной панелью.
+   PICTURE: сама карта зон перекрытия, на весь первый экран.
+   COLOUR and TYPE: белое поле, чёрный, сигнальный красный для выбора и квазисинхронных; синяя порядковая шкала качества. Archivo широкий 800 + Archivo.
+   LAYOUT: толстая линейка сверху, строгий левый край, карта + панель; ниже 900px — столбиком. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mut:light-dark(#6b6b6b,#9a9a9a);--rule:light-dark(#111,#eee);--hair:light-dark(#dcdcdc,#2a2a2a);--red:#e4002b;
+--water:light-dark(#fafafa,#0e0e0e);--land:light-dark(#ececea,#1c1c1c);--bord:light-dark(#9c9c98,#555);--regl:light-dark(#cfcfcb,#333);
+--r1:light-dark(#ccebc5,#2b4652);--r2:light-dark(#a8ddb5,#2f6683);--r3:light-dark(#7bccc4,#3f8db3);--r4:light-dark(#43a2ca,#5db4dc);--r5:light-dark(#0868ac,#9ad8f0);--r6:light-dark(#063a63,#e3f6fd)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+header{border-top:10px solid var(--rule);padding:18px max(3vw,16px) 14px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px 32px;align-items:end}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(26px,3.4vw,44px);line-height:1.05;margin:0;text-wrap:balance}
+.sub{color:var(--mut);margin:8px 0 0;font-size:15px;max-width:62ch}
+.kf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--rule)}
+.kf div{padding:8px 10px 0 0}.kf b{display:block;font-stretch:112%;font-weight:800;font-size:clamp(20px,2.2vw,30px);line-height:1.1;white-space:nowrap}
+.kf span{font-size:13px;color:var(--mut)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;border-top:2px solid var(--rule);min-height:0}
+@media(min-width:901px){body{height:100vh;display:grid;grid-template-rows:auto minmax(480px,1fr) auto}}
+#map{position:relative;min-height:420px;background:var(--water)}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;color:var(--mut);z-index:3;pointer-events:none}
+aside{border-left:2px solid var(--rule);overflow-y:auto;padding:14px 16px 24px}
+h2{font-size:13px;font-weight:700;margin:18px 0 8px;padding-top:8px;border-top:1px solid var(--hair)}
+h2:first-child{margin-top:0;border:0;padding:0}
+.row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0}
+label{font-size:14px;display:inline-flex;gap:6px;align-items:center;min-height:32px;cursor:pointer}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--red)}
+select,input[type=number],input[type=search]{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--mut);border-radius:0;padding:6px 8px;min-height:40px}
+input[type=number]{width:5.2em}input[type=search]{width:100%}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+button{font:inherit;font-size:14px;background:var(--ink);color:var(--bg);border:0;padding:8px 12px;min-height:40px;cursor:pointer}
+button.ghost{background:none;color:var(--ink);border:1px solid var(--mut)}
+.leg{display:grid;gap:4px;font-size:13px}.leg i{display:inline-block;width:22px;height:12px;margin-right:8px;vertical-align:-1px}
+.leg .q i{background:none;border:2px solid var(--red);border-radius:50%;width:12px;height:12px;margin:0 18px 0 4px}
+#card{border:2px solid var(--rule);padding:12px;margin-top:4px}#card[hidden]{display:none}
+#card h3{margin:0;font-stretch:112%;font-weight:800;font-size:22px;line-height:1.1}
+#card .pl{color:var(--mut);font-size:14px;margin:2px 0 8px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}td,th{padding:3px 0;border-bottom:1px solid var(--hair);vertical-align:top;text-align:left}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:1px 6px;color:#fff;margin-left:6px;vertical-align:3px}
+code{font-size:12px;overflow-wrap:anywhere;color:var(--mut)}
+#list{list-style:none;margin:0;padding:0}#list li{display:grid;grid-template-columns:5.4em minmax(0,1fr) auto;gap:8px;padding:7px 0;border-bottom:1px solid var(--hair);cursor:pointer;font-size:13.5px}
+#list li:hover,#list li.on{background:light-dark(#f3f3f3,#1a1a1a)}#list .id{font-weight:700}#list .m{color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mut)}
+details{font-size:14px;margin-top:10px}summary{cursor:pointer;font-weight:700;min-height:32px}
+footer{border-top:2px solid var(--rule);padding:8px max(3vw,16px) 10px;font-size:13px;color:var(--mut)}
+.maplibregl-ctrl-attrib{display:none}
+@media(max-width:900px){header{grid-template-columns:minmax(0,1fr)}main{grid-template-columns:minmax(0,1fr);height:auto}#map{height:62vh}aside{border-left:0;border-top:2px solid var(--rule)}}
+@media(max-width:520px){.kf{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header>
+ <div>
+  <h1 id="ttl">Стереопары «Зоркого»: варианты по всему архиву</h1>
+  <p class="sub">Зоны стереоперекрытия пар съёмок «Зоркий-2М», пригодных для построения ЦМП. Облачность оценена по маскам квиклуков. Нажмите на зону, чтобы открыть карточку пары.</p>
+ </div>
+ <div class="kf" id="kf"><div><b>…</b><span>загрузка данных</span></div></div>
+</header>
+<main>
+ <div id="map"><div id="load">Загружаю данные…</div></div>
+ <aside>
+  <h2>Найти</h2>
+  <input type="search" id="q" placeholder="ZS00008 или регион" aria-label="Поиск по номеру пары или региону">
+  <h2>Фильтры</h2>
+  <div class="row" id="cls"></div>
+  <div class="row"><label><input type="checkbox" id="fq"> только квазисинхронные (Δt &lt; 1 ч)</label><label><input type="checkbox" id="fs"> без снега</label></div>
+  <div class="row"><label>Δt не более <select id="fdt"><option value="1e9">любой</option><option value="0.0417">1 ч</option><option value="1.1">1 сут</option><option value="7">7 сут</option><option value="30">30 сут</option><option value="60">60 сут</option><option value="120">120 сут</option></select></label></div>
+  <div class="row"><label>γ от <input type="number" id="g0" value="0" min="0" max="90" step="1"></label><label>до <input type="number" id="g1" value="90" min="0" max="90" step="1"> °</label></div>
+  <div class="row"><label>Безоблачно от <select id="fcf"><option value="0">0</option><option value="50">50</option><option value="100">100</option><option value="300">300</option><option value="1000">1000</option></select> км²</label></div>
+  <div class="row" id="yrs"></div>
+  <h2>Раскраска</h2>
+  <select id="mode" aria-label="Чем раскрашивать зоны"><option value="c">класс пары</option><option value="bh">B/H (база к высоте)</option><option value="dt">Δt между съёмками</option><option value="cf">безоблачная площадь</option></select>
+  <div class="leg" id="leg" style="margin-top:10px"></div>
+  <h2>Выбранная пара</h2>
+  <div id="card" hidden></div>
+  <p class="note" id="hint">Нажмите на зону или строку списка.</p>
+  <h2 id="lh">Лучшие в кадре</h2>
+  <ul id="list"></ul>
+  <details><summary>Как считали</summary>
+   <p>Архив 364 079 кадров (12,5×8,3 км, 2,75 м/пикс), выгрузка API Спутникс 08.12.2026. Положение КА восстановлено подгонкой орбиты по кадрам: знак крена совпал с трассами оператора в 99,1 %. Пары кадров разных съёмок с перекрытием ≥20 % и γ ≥ 5° сведены в пары съёмок; дубли приёма разными станциями убраны.</p>
+   <p>Безоблачно — площадь, где оба кадра свободны от облаков, дымки, теней и брака по квиклуку (сетка 200 м). Классы: <b>1</b> — γ 12–35°, ≥50 км² и ≥70 % чисто, Δt ≤ 60 сут или квазисинхронно, Солнце ≥ 20°, без снега; <b>2</b> — γ 10–40°, ≥20 км² и ≥50 %, Δt ≤ 120 сут или тот же сезон; <b>3</b> — γ 8–45°, ≥10 км². σh = 0,5 пикс × 2,75 м / (B/H), без ошибок ориентирования.</p>
+  </details>
+ </aside>
+</main>
+<footer>Данные: каталог «Зоркий-2М» (API Спутникс), выгрузка 08.12.2026; маски облачности по квиклукам RGB; границы — Natural Earth. Веб-Меркатор: площади зон на карте сравнивайте по цифрам в карточке, не на глаз. Полная таблица — «Зоркий_стереопары_варианты.xlsx», номера ZS совпадают.</footer>
+<script src="maplibre-gl.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,d=0)=>v==null||Number.isNaN(v)?'—':Number(v).toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color};
+const onC=c=>{const m=c.match(/\d+(\.\d+)?/g)||[0,0,0];return (0.299*m[0]+0.587*m[1]+0.114*m[2])>150?'#111':'#fff'};
+let R=[],META,map,sel=null,byId=new Map();
+const T=s=>`20${s.slice(0,2)}-${s.slice(2,4)}-${s.slice(4,6)} ${s.slice(6,8)}:${s.slice(8,10)}`;
+const pid=n=>'ZS'+String(n).padStart(5,'0');
+const dtTxt=d=>d<1/24?fmt(d*1440,0)+' мин':fmt(d,d<10?1:0)+' сут';
+
+async function getJSON(url,lab){
+  const r=await fetch(url);const rd=r.body.getReader();const ch=[];let n=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;$('#load').textContent=`${lab}: ${fmt(n/1048576,1)} МБ`}
+  const b=new Uint8Array(n);let o=0;for(const c of ch){b.set(c,o);o+=c.length}
+  return JSON.parse(new TextDecoder().decode(b));
+}
+function decode(arr){
+  const [meta,...rows]=arr;META=meta;const C=meta.cols,q=meta.q;
+  R=rows.map(a=>{const o={};C.forEach((c,i)=>o[c]=a[i]);
+    o.A=meta.routes[o.A];o.B=meta.routes[o.B];o.rg=meta.regions[o.rg];o.ct=meta.countries[o.ct];o.yr=+('20'+o.ta.slice(0,2));
+    o.p=o.p.map(d=>{const pts=[];let x=0,y=0;for(let i=0;i<d.length;i+=2){x+=d[i];y+=d[i+1];pts.push([x/q,y/q])}pts.push(pts[0]);return [pts]});
+    byId.set(o.id,o);return o});
+}
+const props=o=>({id:o.id,c:o.c,s:o.s,dt:o.dt,g:o.g,cf:o.cf,q:o.q,sn:o.sn,yr:o.yr,bh:o.bh});
+const MODES={
+ c:{lab:['класс 1 — отличная','класс 2 — хорошая','класс 3 — условная'],expr:r=>['match',['get','c'],1,r[6],2,r[4],r[2]],keys:r=>[r[6],r[4],r[2]]},
+ bh:{lab:['< 0,15','0,15–0,25','0,25–0,35','0,35–0,50','≥ 0,50'],expr:r=>['step',['get','bh'],r[2],0.15,r[3],0.25,r[4],0.35,r[5],0.5,r[6]],keys:r=>[r[2],r[3],r[4],r[5],r[6]]},
+ dt:{lab:['< 1 ч','до 1,1 сут','до 7 сут','до 30 сут','до 120 сут','> 120 сут'],expr:r=>['step',['get','dt'],r[6],0.0417,r[5],1.1,r[4],7,r[3],30,r[2],120,r[1]],keys:r=>[r[6],r[5],r[4],r[3],r[2],r[1]]},
+ cf:{lab:['< 50 км²','50–100','100–300','300–1000','≥ 1000 км²'],expr:r=>['step',['get','cf'],r[2],50,r[3],100,r[4],300,r[5],1000,r[6]],keys:r=>[r[2],r[3],r[4],r[5],r[6]]}
+};
+const ramp=()=>[null,1,2,3,4,5,6].map(i=>i&&css('--r'+i));
+function legend(){
+  const m=MODES[$('#mode').value],k=m.keys(ramp());
+  $('#leg').innerHTML=m.lab.map((l,i)=>`<div><i style="background:${k[i]}"></i>${esc(l)}</div>`).join('')+`<div class="q"><i></i>квазисинхронная пара (Δt &lt; 1 ч)</div>`;
+}
+function state(){
+  return {cls:[1,2,3].filter(c=>$('#c'+c).checked),q:$('#fq').checked,sn:$('#fs').checked,dt:+$('#fdt').value,
+    g0:+$('#g0').value||0,g1:+$('#g1').value||90,cf:+$('#fcf').value,yrs:[...document.querySelectorAll('#yrs input')].filter(i=>i.checked).map(i=>+i.value)};
+}
+function pass(o,s){return s.cls.includes(o.c)&&(!s.q||o.q)&&(!s.sn||!o.sn)&&o.dt<=s.dt&&o.g>=s.g0&&o.g<=s.g1&&o.cf>=s.cf&&s.yrs.includes(o.yr)}
+function expr(s){
+  const f=['all',['in',['get','c'],['literal',s.cls]],['<=',['get','dt'],s.dt],['>=',['get','g'],s.g0],['<=',['get','g'],s.g1],['>=',['get','cf'],s.cf],['in',['get','yr'],['literal',s.yrs]]];
+  if(s.q)f.push(['==',['get','q'],1]);if(s.sn)f.push(['==',['get','sn'],0]);return f;
+}
+function apply(){
+  if(!map||!map.getLayer('fill'))return;const s=state(),f=expr(s);
+  ['fill','edge','pt'].forEach(l=>map.setFilter(l,f));map.setFilter('qring',['all',f,['==',['get','q'],1]]);
+  const n=R.filter(o=>pass(o,s));
+  $('#kf').innerHTML=[[n.filter(o=>o.c==1).length,'класс 1 — отличных'],[n.length,'вариантов по фильтру'],[n.filter(o=>o.q).length,'квазисинхронных'],[META.cov12/1e6,'млн км² — классы 1–2']]
+    .map(([v,l],i)=>`<div><b>${i==3?fmt(v,2):fmt(v)}</b><span>${l}</span></div>`).join('');
+  list();
+}
+function paint(){
+  if(!map||!map.getLayer('fill'))return;const r=ramp(),e=MODES[$('#mode').value].expr(r);
+  map.setPaintProperty('fill','fill-color',e);map.setPaintProperty('pt','circle-color',e);map.setPaintProperty('edge','line-color',e);
+  map.setPaintProperty('bg','background-color',css('--water'));map.setPaintProperty('land','fill-color',css('--land'));
+  map.setPaintProperty('bord','line-color',css('--bord'));map.setPaintProperty('regl','line-color',css('--regl'));map.setPaintProperty('pt','circle-stroke-color',css('--bg'));
+  legend();
+}
+function list(){
+  if(!map)return;const b=map.getBounds(),s=state();
+  const v=R.filter(o=>pass(o,s)&&b.contains([o.x,o.y])).sort((a,b)=>b.s-a.s);
+  $('#lh').textContent=`Лучшие в кадре · ${fmt(v.length)} шт.`;
+  $('#list').innerHTML=v.slice(0,40).map(o=>`<li data-id="${o.id}" class="${o.id===sel?'on':''}"><span class="id">${pid(o.id)}</span><span>${esc(o.rg||o.ct)}<br><span class="m">${T(o.ta).slice(0,10)} × ${T(o.tb).slice(0,10)}</span></span><span class="m">кл. ${o.c} · γ ${fmt(o.g,1)}°<br>${fmt(o.cf)} км²</span></li>`).join('')||'<li class="note">Нет пар в этой области при текущих фильтрах.</li>';
+}
+function card(o){
+  const cc=MODES.c.keys(ramp());const bc=o.c==1?cc[0]:o.c==2?cc[1]:cc[2];
+  const sh=(src,t,r,u,k,c,fn)=>`<tr><td>${esc(src.slice(0,6))}<br><span class="note">${T(t)} UTC</span></td><td class="n">${r==null?'—':(r>0?'+':'')+fmt(r,1)+'°'}</td><td class="n">${fmt(u)}°</td><td class="n">${k==null?'—':fmt(k)+' %'}<br><span class="note">кат. ${fmt(c)} %</span></td></tr>`;
+  $('#card').innerHTML=`<h3>${pid(o.id)}<span class="badge" style="background:${bc};color:${onC(bc)}">класс ${o.c}</span></h3>
+   <div class="pl">${esc(o.rg)}${o.rg&&o.ct?', ':''}${esc(o.ct)} · балл ${fmt(o.s,1)}${o.q?' · <b style="color:var(--red)">квазисинхронная</b>':''}${o.sn?' · снег':''}</div>
+   <table><tr><th>Съёмка</th><th class="n">Крен</th><th class="n">Солнце</th><th class="n">Облака</th></tr>${sh(o.A,o.ta,o.ra,o.ua,o.ka,o.ca)}${sh(o.B,o.tb,o.rb,o.ub,o.kb,o.cb)}</table>
+   <table style="margin-top:8px">
+    <tr><td>Δt между съёмками</td><td class="n">${dtTxt(o.dt)}</td></tr>
+    <tr><td>Угол конвергенции γ</td><td class="n">${fmt(o.g,1)}°</td></tr>
+    <tr><td>B/H</td><td class="n">${fmt(o.bh,2)}</td></tr>
+    <tr><td>Ожидаемая σh</td><td class="n">≈ ${fmt(o.sh,1)} м</td></tr>
+    <tr><td>Стереоперекрытие</td><td class="n">${fmt(o.ar)} км²</td></tr>
+    <tr><td>Безоблачно в обоих</td><td class="n">${fmt(o.cf)} км² · ${fmt(o.fr)} %</td></tr>
+    <tr><td>Пар кадров</td><td class="n">${fmt(o.n)}</td></tr></table>
+   <p style="margin:10px 0 4px"><code>${esc(o.A)}</code><br><code>${esc(o.B)}</code></p>
+   <button class="ghost" id="cp">Копировать маршруты</button> <span class="note" id="cpm"></span>`;
+  $('#card').hidden=false;$('#hint').hidden=true;
+  $('#cp').onclick=()=>{navigator.clipboard.writeText(`${pid(o.id)}\t${o.A}\t${o.B}`).then(()=>$('#cpm').textContent='скопировано',()=>$('#cpm').textContent='браузер не дал скопировать')};
+}
+function select(id,fly){
+  const o=byId.get(id);if(!o)return;sel=id;card(o);
+  {const as=document.querySelector('aside'),cd=$('#card');if(matchMedia('(min-width:901px)').matches)as.scrollTo({top:as.scrollTop+cd.getBoundingClientRect().top-as.getBoundingClientRect().top-10,behavior:'smooth'})}map.setFilter('selo',['==',['get','id'],id]);
+  try{history.replaceState(null,'','#'+pid(id))}catch(e){}
+  if(fly){let x0=180,y0=90,x1=-180,y1=-90;o.p.forEach(p=>p[0].forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}));
+    map.fitBounds([[x0,y0],[x1,y1]],{padding:60,maxZoom:10.5,duration:900})}
+  list();
+}
+function hashSel(){const m=location.hash.match(/^#ZS(\d{5})$/i);if(m)select(+m[1],true)}
+
+async function start(){
+  const [data,base]=await Promise.all([getJSON('pairs.json','Пары'),getJSON('base.json','Границы')]);
+  decode(data);$('#load').textContent='Рисую карту…';
+  const yrs=[...new Set(R.map(o=>o.yr))].sort();
+  $('#yrs').innerHTML='<span style="font-size:14px">Год съёмки A:</span> '+yrs.map(y=>`<label><input type="checkbox" value="${y}" checked> ${y}</label>`).join('');
+  $('#cls').innerHTML=[1,2,3].map(c=>`<label><input type="checkbox" id="c${c}" ${c<3?'checked':''}> класс ${c}</label>`).join('');
+  const fc={type:'FeatureCollection',features:R.map(o=>({type:'Feature',properties:props(o),geometry:{type:'MultiPolygon',coordinates:o.p}}))};
+  const pc={type:'FeatureCollection',features:R.map(o=>({type:'Feature',properties:props(o),geometry:{type:'Point',coordinates:[o.x,o.y]}}))};
+  map=new maplibregl.Map({container:'map',attributionControl:false,bounds:[[22,40],[142,68]],minZoom:1.5,maxZoom:13,dragRotate:false,pitchWithRotate:false,
+    style:{version:8,sources:{land:{type:'geojson',data:base.land},reg:{type:'geojson',data:base.reg},pr:{type:'geojson',data:fc},pp:{type:'geojson',data:pc}},
+    layers:[{id:'bg',type:'background',paint:{'background-color':'#fafafa'}},
+      {id:'land',type:'fill',source:'land',paint:{'fill-color':'#ececea'}},
+      {id:'regl',type:'line',source:'reg',paint:{'line-color':'#ccc','line-width':0.6}},
+      {id:'bord',type:'line',source:'land',paint:{'line-color':'#999','line-width':0.9}},
+      {id:'fill',type:'fill',source:'pr',minzoom:5.5,layout:{'fill-sort-key':['get','s']},paint:{'fill-color':'#888','fill-opacity':['interpolate',['linear'],['zoom'],5.5,0,6,0.65,9,0.5]}},
+      {id:'edge',type:'line',source:'pr',minzoom:7,paint:{'line-color':'#888','line-width':0.6,'line-opacity':0.6}},
+      {id:'pt',type:'circle',source:'pp',maxzoom:6.6,layout:{'circle-sort-key':['get','s']},paint:{'circle-color':'#888','circle-radius':['interpolate',['linear'],['zoom'],2,2.2,5,3.6,7,5],'circle-stroke-width':['interpolate',['linear'],['zoom'],2,0,5,0.6],'circle-stroke-color':'#fff','circle-opacity':['interpolate',['linear'],['zoom'],5.6,1,6.5,0],'circle-stroke-opacity':['interpolate',['linear'],['zoom'],5.6,1,6.5,0]}},
+      {id:'qring',type:'circle',source:'pp',paint:{'circle-color':'rgba(0,0,0,0)','circle-radius':['interpolate',['linear'],['zoom'],2,4,6,7,10,14],'circle-stroke-width':1.8,'circle-stroke-color':'#e4002b'}},
+      {id:'selo',type:'line',source:'pr',filter:['==',['get','id'],-1],paint:{'line-color':'#e4002b','line-width':3}}]}});
+  map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+  map.addControl(new maplibregl.ScaleControl({unit:'metric'}),'bottom-left');
+  map.on('load',()=>{$('#load').remove();paint();apply();hashSel()});
+  map.on('moveend',list);
+  for(const l of ['fill','pt','qring'])map.on('click',l,e=>{const f=e.features[0];if(f)select(f.properties.id,l!=='fill')});
+  for(const l of ['fill','pt','qring']){map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')}
+  document.querySelectorAll('aside input:not(#q),aside select:not(#mode)').forEach(i=>i.addEventListener('change',apply));
+  $('#mode').addEventListener('change',paint);
+  $('#list').addEventListener('click',e=>{const li=e.target.closest('li[data-id]');if(li)select(+li.dataset.id,true)});
+  $('#q').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const v=$('#q').value.trim().toLowerCase();if(!v)return;
+    const m=v.match(/^zs?0*(\d+)$/);let o=m?byId.get(+m[1]):null;
+    if(!o){const s=state();o=R.filter(r=>pass(r,s)&&((r.rg||'').toLowerCase().includes(v)||(r.ct||'').toLowerCase().includes(v))).sort((a,b)=>b.s-a.s)[0]}
+    if(o)select(o.id,true);else $('#hint').textContent='Ничего не найдено при текущих фильтрах.',$('#hint').hidden=false});
+  window.addEventListener('hashchange',hashSel);
+  new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',paint);
+}
+start().catch(e=>{$('#load').textContent='Не удалось загрузить данные: '+e.message});
+}
+</script>
+</body>
+</html>
